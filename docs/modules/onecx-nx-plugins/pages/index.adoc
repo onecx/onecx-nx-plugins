@@ -163,5 +163,5 @@ In addition to the Angular generators, the OneCX App Generator provides generato
   A data-driven search page with criteria, results table, header actions and API integration.
 * xref:angular/create-details.adoc[Create a Detail Component (React)] +
   Generates details page, hook/store, and related UI components for a resource.
-* xref:angular/create-page.adoc[Create a React Page] +
+* xref:react/create-page.adoc[Create a React Page] +
   A minimal, ready-to-use page with header and content area.

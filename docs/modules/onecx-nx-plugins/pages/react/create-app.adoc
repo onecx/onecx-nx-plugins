@@ -6,7 +6,7 @@ endif::[]
 = Create a React UI App
 
 What is a UI App?::
-include::../partials/_glossary.adoc[tag=ui-app]
+include::partial$_glossary.adoc[tag=ui-app]
 
 [NOTE]
 ====
@@ -88,7 +88,7 @@ This allows you to easily add new features, components, and services within your
 ====
 
 ifdef::env-site[]
-include::_integrate-into-onecx.adoc[leveloffset=+1]
+include::../angular/_integrate-into-onecx.adoc[leveloffset=+1]
 endif::[]
 
 == Example
