@@ -4,9 +4,11 @@ endif::[]
 :page-hide-prev:
 :imagesdir: ../images
 
-= OneCX UI App Generator
+= OneCX UI App Generators
 
-The OneCX UI App Generator is a powerful tool that simplifies the development of UI applications within the OneCX framework. It automates the creation of key UI components, ensuring consistency and adherence to best practices.
+The OneCX UI App Generators are powerful tools that simplify the development of UI applications within the OneCX framework. They automate the creation of key UI components, ensuring consistency and adherence to best practices.
+
+We support Angular and React.
 
 *In addition to generation,* significant parts still need to be created or modified manually by the user. Such parts are highlighted in the documentation as *ACTION*. These actions indicate where and what adjustments are necessary to complete the generated code.
 
@@ -26,7 +28,7 @@ Older versions (v8 and below) continue to use the `@onecx/nx-plugin` package nam
 == Prerequisites
 
 === Environment Setup
-Make sure your development environment is set up correctly before using the OneCX UI App Generator. +
+Make sure your development environment is set up correctly before using the OneCX UI App Generators. +
 The following tools must be installed and versions verified:
 
 ** *npm* version should be >= 10.2.4
@@ -62,7 +64,7 @@ npm install
 === Basic Knowledge helps
 
 Angular and Nx::
-The OneCX UI App Generator is built on top of {angular_link} and {nx_link}, so a basic understanding of these technologies is essential to effectively use the generator and customize the generated code.
+The Angular App Generator is built on top of {angular_link} and {nx_link}, so a basic understanding of these technologies is essential to effectively use the generators and customize the generated code.
 +
 Familiarity with {angular_link} concepts such as components, modules, services, and state management (e.g., {ngrx_link}) will help you understand the structure of the generated code and how to extend it.
 
@@ -161,5 +163,5 @@ In addition to the Angular generators, the OneCX App Generator provides generato
   A data-driven search page with criteria, results table, header actions and API integration.
 * xref:angular/create-details.adoc[Create a Detail Component (React)] +
   Generates details page, hook/store, and related UI components for a resource.
-* xref:angular/create-page.adoc[Create a React Page] +
+* xref:react/create-page.adoc[Create a React Page] +
   A minimal, ready-to-use page with header and content area.
