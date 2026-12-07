@@ -4,30 +4,20 @@ const { DefinePlugin } = require('@rspack/core');
 const MergeGlobalCssPlugin = require('@onecx/build-utils/plugins/merge-global-css');
 const webpackMerge = require('webpack-merge');
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const mfConfig = require('./module-federation.config');
 const { getOneCXRspackPatchLoaderRule } = require('./onecx-patch.loader.js');
 
 /**
  * Rspack configuration for the generated OneCX UI app.
  *
- * Both `nx build` (@nx/rspack:rspack) and `nx serve` (@nx/rspack:dev-server) run with
- * `standardRspackConfigFunction: false`, so Nx invokes this async function and uses its
- * returned value as the complete Rspack configuration. All Angular build inputs are
- * therefore baked in below via `createConfig` from `@nx/angular-rspack` (which installs
- * the NgRspackPlugin), merged with the OneCX-specific overrides.
+ * Nx's @nx/rspack/plugin infers build and serve targets that run the Rspack CLI.
+ * Angular build inputs are configured through createConfig from @nx/angular-rspack
+ * (which installs NgRspackPlugin), merged with the OneCX-specific overrides.
  *
- * The dev/production split is driven by `process.env.NODE_ENV` (set by both executors
- * before the config is loaded) because `@rspack/dev-server` only sets `WEBPACK_SERVE`
- * after the config has already been evaluated.
+ * The CLI's --node-env flag selects the development or production configuration.
  */
-module.exports = async (_config, args = {}) => {
-  // The Rspack dev-server executor passes its resolved dev-server config (host, port,
-  // proxy, publicHost, ...) as `options.devServer` on the second argument. Re-emit it so
-  // the final dev-server merge keeps the serve target's host (0.0.0.0) instead of the
-  // `localhost` default that createConfig injects, then layer `allowedHosts` on top.
-  const executorDevServer = (args && args.options && args.options.devServer) || {};
+module.exports = async (env = {}) => {
+  const isProduction = process.env.NODE_ENV === 'production' || env.production === true;
 
   const baseConfig = await createConfig({
     options: {
@@ -37,6 +27,7 @@ module.exports = async (_config, args = {}) => {
       polyfills: ['./src/polyfills.ts'],
       tsConfig: './tsconfig.app.json',
       inlineStyleLanguage: 'scss',
+      stylePreprocessorOptions: { includePaths: ['node_modules'] },
       assets: [
         'src/favicon.ico',
         'src/assets',
@@ -90,11 +81,11 @@ module.exports = async (_config, args = {}) => {
 
   const customConfig = {
     devServer: {
-      ...executorDevServer,
+      host: '0.0.0.0',
+      proxy: require('./proxy.conf.js'),
       allowedHosts: 'all',
       // Cross-origin protection for dev-time Module Federation. The Rspack dev-server
-      // executor only accepts host/publicHost/proxyConfig/port/mode/ssl, so the CORS
-      // headers the old @nx/angular dev-server carried are set here instead.
+      // headers the old @nx/angular dev-server carried are preserved here.
       headers: {
         Allow: 'GET, POST, PUT, DELETE, PATCH, OPTIONS',
         'Access-Control-Allow-Origin': '*',
@@ -121,6 +112,14 @@ module.exports = async (_config, args = {}) => {
       // rule (test: /primeng/) rewrites primeng's runtime DOM access at bundle time so
       // module-federation remotes interoperate.
       rules: [getOneCXRspackPatchLoaderRule()],
+    },
+    // Runtime counterpart of the `src`/`src/*` tsconfig paths (the generated app's
+    // imports are `src/`-rooted). TypeScript path mappings only guide type-checking;
+    // the bundler needs an alias that also matches subpaths such as src/app.
+    resolve: {
+      alias: {
+        src: require('path').resolve(__dirname, 'src'),
+      },
     },
     output: {
       uniqueName: '<%= applicationName %>',

@@ -20,6 +20,70 @@ describe('preset quality guardrails', () => {
     process.argv = argv;
   });
 
+  it('installs compatible dependency and tsconfig setup for the Angular 22 stack', async () => {
+    const tree = createTreeWithEmptyWorkspace();
+    await presetGenerator(tree, { name: 'example', flavor: 'ngrx' });
+
+    // baseUrl is deprecated in the pinned typescript ~6.0 (hard-fails with TS5101);
+    // the src/-rooted imports are resolved via `paths` instead.
+    const baseTsConfig = readJson(tree, 'tsconfig.json');
+    expect(baseTsConfig.compilerOptions.baseUrl).toBeUndefined();
+    expect(baseTsConfig.compilerOptions.paths).toMatchObject({
+      src: ['./src'],
+      'src/*': ['./src/*'],
+    });
+    expect(baseTsConfig.compilerOptions.ignoreDeprecations).toBeUndefined();
+    expect(baseTsConfig.compilerOptions.moduleResolution).toBe('bundler');
+
+    // Runtime counterparts of the tsconfig paths (paths only guide TypeScript).
+    expect(tree.read('rspack.config.js')!.toString()).toContain(
+      "src: require('path').resolve(__dirname, 'src')"
+    );
+    for (const file of ['jest.config.ts', 'jest.config.ts.org']) {
+      expect(tree.read(file)!.toString()).toContain(
+        "'^src/(.*)$': '<rootDir>/src/$1'"
+      );
+    }
+
+    expect(tree.exists('.npmrc')).toBe(false);
+    const pkg = readJson(tree, 'package.json');
+    expect(
+      Object.keys(pkg.overrides ?? {}).filter((name) => name.startsWith('@nx/'))
+    ).toEqual([]);
+    expect(pkg.devDependencies).toMatchObject({
+      nx: '24.1.1',
+      '@rspack/cli': '1.6.8',
+      '@babel/core': '^7.29.6',
+      '@types/node': '^22.12.0',
+      '@typescript-eslint/parser': '^8.33.1',
+      '@typescript-eslint/eslint-plugin': '^8.33.1',
+    });
+    for (const [name, version] of Object.entries(pkg.devDependencies)) {
+      if (name.startsWith('@nx/')) expect(version).toBe('24.1.1');
+    }
+    expect(readJson(tree, 'nx.json').plugins).toContainEqual({
+      plugin: '@nx/rspack/plugin',
+      options: {
+        buildTargetName: 'build',
+        serveTargetName: 'serve',
+        previewTargetName: 'preview',
+        serveStaticTargetName: 'serve-static',
+      },
+    });
+    expect(pkg.nx.includedScripts).toEqual([]);
+    expect(tree.exists('.eslintrc.json')).toBe(false);
+    expect(tree.exists('.eslintignore')).toBe(false);
+    expect(readJson(tree, 'nx.json').plugins).toEqual(
+      expect.arrayContaining([
+        { plugin: '@nx/jest/plugin', options: { targetName: 'test' } },
+        { plugin: '@nx/eslint/plugin', options: { targetName: 'lint' } },
+      ])
+    );
+    expect(tree.read('src/styles.scss')!.toString()).not.toContain('node_modules/');
+    // 16.x caps @angular/core at < 22, which conflicts with the pinned Angular 22.
+    expect(pkg.devDependencies['jest-preset-angular']).toBe('^17.0.3');
+  }, 60000);
+
   it.each(['angular', 'ngrx', 'standalone-ngrx'])(
     'installs the packaged hook and style checks for %s',
     async (flavor) => {
@@ -124,12 +188,12 @@ describe('preset quality guardrails', () => {
             pkg.dependencies['@onecx/angular-webcomponents']
           ).toBeDefined();
           expect(project.name).toBe(appName);
-          expect(project.targets.build.options.outputPath).toBe(
-            `dist/${appName}`
-          );
+          expect(project.targets.build.outputs).toEqual([
+            `{workspaceRoot}/dist/${appName}`,
+          ]);
           expect(
-            project.targets.serve.configurations.production.buildTarget
-          ).toContain(`${appName}:build`);
+            project.targets.serve.configurations.production.args
+          ).toEqual(['--node-env=production']);
           expect(pkg.scripts.build).toContain(`dist/${appName}/styles`);
           expect(pkg.scripts.postbuild).toContain(`dist/${appName}`);
           expect(content('jest.config.ts.org')).toContain(

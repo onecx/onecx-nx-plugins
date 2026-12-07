@@ -1,7 +1,7 @@
 import { execSync, ExecSyncOptionsWithBufferEncoding } from 'child_process';
 import { join } from 'path';
 import { existsSync, readFileSync, rmSync } from 'fs';
-import { createTestProject } from './test-project.utils';
+import { createTestProject, readResolvedTestProject } from './test-project.utils';
 
 const NON_INTERACTIVE_KEY = 'non-interactive';
 const projectName = 'test-project';
@@ -22,8 +22,15 @@ describe('nx-plugin', () => {
     const project = JSON.parse(
       readFileSync(join(projectDirectory, 'project.json'), 'utf-8')
     );
-    expect(project.targets.build.executor).toBe('@nx/rspack:rspack');
-    expect(project.targets.serve.executor).toBe('@nx/rspack:dev-server');
+    const resolved = readResolvedTestProject(projectDirectory, project.name);
+    expect(resolved.targets.build.executor).toBe('nx:run-commands');
+    expect(resolved.targets.build.options.command).toBe('rspack build');
+    expect(resolved.targets.serve.executor).toBe('nx:run-commands');
+    expect(resolved.targets.serve.options.command).toBe('rspack serve');
+    expect(resolved.targets.test.executor).toBe('nx:run-commands');
+    expect(resolved.targets.test.options.command).toBe('jest');
+    expect(resolved.targets.lint.executor).toBe('nx:run-commands');
+    expect(resolved.targets.lint.options.command).toBe('eslint ./src');
     expect(existsSync(join(projectDirectory, 'webpack.config.js'))).toBe(false);
     const installedGenerator = JSON.parse(
       readFileSync(
@@ -271,7 +278,7 @@ describe('nx-plugin', () => {
       existsSync(
         join(
           projectDirectory,
-          project.targets.build.options.outputPath,
+          project.targets.build.outputs[0].replace('{workspaceRoot}/', ''),
           'remoteEntry.js'
         )
       )
