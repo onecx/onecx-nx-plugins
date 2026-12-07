@@ -120,8 +120,8 @@ describe('nx-plugin', () => {
   });
 
   it('should extract i18n messages', () => {
-    // The devkit extract-i18n target builds through the shadow browser target rather than
-    // the Rspack build, then writes a translation bundle at the app root.
+    // The extract-i18n target builds through the shadow @angular/build application target
+    // rather than the Rspack build, then writes a translation bundle at the app root.
     const tcOption = { ...option, cwd: projectDirectory };
     execSync(`nx run extract-i18n --skip-nx-cache`, tcOption);
     const xlfFile = join(projectDirectory, 'messages.xlf');
@@ -152,11 +152,11 @@ describe('nx-plugin', () => {
       `${project.name}:build`
     );
     expect(project.targets['build-i18n'].executor).toBe(
-      '@angular-devkit/build-angular:browser'
+      '@angular/build:application'
     );
-    expect(project.targets['build-i18n'].options.main).toBe('./src/main.ts');
+    expect(project.targets['build-i18n'].options.browser).toBe('./src/main.ts');
     expect(project.targets['extract-i18n'].executor).toBe(
-      '@angular-devkit/build-angular:extract-i18n'
+      '@angular/build:extract-i18n'
     );
     expect(project.targets['extract-i18n'].options.buildTarget).toBe(
       `${project.name}:build-i18n`

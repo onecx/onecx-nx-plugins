@@ -414,12 +414,20 @@ function adaptProjectConfiguration(
     proxyConfig: 'proxy.conf.js',
   };
 
+  // The i18n extraction runs through a full application build (not the Rspack build,
+  // which only tree-shakes the remote entry). Angular 22 deprecated the webpack-based
+  // @angular-devkit/build-angular builders, and that webpack builder is strict about the
+  // type-only "@angular/core" / "@angular/common/http" imports (ModuleWithProviders,
+  // HttpEvent) the OpenAPI codegen emits — those symbols exist only in the .d.ts types on
+  // Angular 22, not in the runtime bundle, so webpack's "export not found" check fails the
+  // build. The esbuild-based @angular/build:application strips type-only imports the way
+  // the main Rspack build already does, so extract-i18n succeeds.
   config.targets['build-i18n'] = {
-    executor: '@angular-devkit/build-angular:browser',
+    executor: '@angular/build:application',
     options: {
       outputPath: `dist/${fileName}-i18n`,
       index: './src/index.html',
-      main: './src/main.ts',
+      browser: './src/main.ts',
       polyfills: ['./src/polyfills.ts'],
       tsConfig: './tsconfig.app.json',
       inlineStyleLanguage: 'scss',
@@ -445,8 +453,7 @@ function adaptProjectConfiguration(
       ],
     },
   };
-  config.targets['extract-i18n'].executor =
-    '@angular-devkit/build-angular:extract-i18n';
+  config.targets['extract-i18n'].executor = '@angular/build:extract-i18n';
   config.targets['extract-i18n'].options = {
     buildTarget: `${applicationName}:build-i18n`,
   };

@@ -282,8 +282,8 @@ describe('nx-plugin', () => {
     expect(
       readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
     ).toContain('createElementFromPrimeNg');
-    // The devkit extract-i18n target builds through the shadow browser target rather than
-    // the Rspack build, then writes a translation bundle at the app root.
+    // The extract-i18n target builds through the shadow @angular/build application target
+    // rather than the Rspack build, then writes a translation bundle at the app root.
     execSync(`nx run extract-i18n --skip-nx-cache`, tcOption);
     const xlfFile = join(projectDirectory, 'messages.xlf');
     expect(existsSync(xlfFile)).toBe(true);
