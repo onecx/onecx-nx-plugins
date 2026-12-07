@@ -384,9 +384,10 @@ function adaptProjectConfiguration(
   // The @nx/rspack executor takes the whole build configuration from rspack.config.js
   // (root index/browser entry, polyfills, assets, the styles/tailwind CSS bundles, the
   // MF + merge-global-css plugins). The options below only tell the executor where the
-  // config lives and where the build output lands.
+  // config lives and where the build output lands. The options are replaced, not merged:
+  // the @nx/rspack:rspack schema rejects webpack-era keys like "polyfills", "styles" or
+  // "scripts" that the application generator left in the build target.
   config.targets['build'].options = {
-    ...(config.targets['build'].options ?? {}),
     outputPath,
     index: 'src/index.html',
     tsConfig: 'tsconfig.app.json',
