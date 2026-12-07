@@ -59,6 +59,7 @@ export async function main(args = process.argv.slice(2)) {
     ...(appPrefix !== undefined ? { appPrefix } : {}),
     nxCloud: 'skip',
     packageManager: 'npm',
+    formatter: 'prettier',
     interactive: false,
     'non-interactive': true,
     verbose: true,

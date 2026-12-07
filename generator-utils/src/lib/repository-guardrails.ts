@@ -82,6 +82,10 @@ export function configureQualityChecks(tree: Tree, framework: Framework) {
             ...(framework === 'angular'
               ? {
                   'scss/load-partial-extension': null,
+                  'selector-pseudo-element-no-unknown': [
+                    true,
+                    { ignorePseudoElements: ['ng-deep'] },
+                  ],
                   'scss/at-rule-no-unknown': [
                     true,
                     { ignoreAtRules: tailwindV4IgnoreAtRules },
@@ -157,11 +161,19 @@ export function configurePreCommit(
     const provenanceFile = readFileSync(
       join(templateDirectory, 'provenance.json')
     );
-    const provenance: { sha256?: string } = JSON.parse(
+    const provenance: { sha256?: string; commit?: string } = JSON.parse(
       provenanceFile.toString('utf8')
     );
     if (createHash('sha256').update(hook).digest('hex') !== provenance.sha256) {
       throw new Error('Packaged pre-commit template checksum does not match.');
+    }
+    if (
+      typeof provenance.commit !== 'string' ||
+      !/^[a-f0-9]{40}$/.test(provenance.commit)
+    ) {
+      throw new Error(
+        'Packaged pre-commit template must identify a valid upstream commit. Run npm run prepare:templates before building.'
+      );
     }
     tree.write('scripts/pre-commit-qa', hook);
     tree.write('scripts/pre-commit-qa.provenance.json', provenanceFile);

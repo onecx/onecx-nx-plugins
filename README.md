@@ -32,6 +32,26 @@ for exact syntax, direct-generator usage and derived deployment identifiers.
 
 ## Local Development
 
+The workspace creator, Angular generator, shared devkit utilities, and repository
+Angular tooling use Nx 24.1.1. Keep their Nx versions aligned: fresh workspace creation
+installs the published generator before applying its application dependencies.
+Upgrading only the generated application's Nx packages leaves an incompatible
+bootstrap dependency tree.
+
+Angular repository tests and lint use Nx inference plugins. Test targets enable
+Node's VM modules for Nx's dynamic imports; run them through `nx test`.
+Nx 24 no longer exports `@nx/jest:jest` or `@nx/eslint:lint`. The plugins in
+`nx.json` infer their CLI targets from Jest and flat ESLint configurations,
+so a missing executor entry in `project.json` does not remove the target.
+Use `nx show project <project> --json` to inspect its effective targets.
+Flat `eslint.config.mjs` files replace the migrated `.eslintrc.json` files;
+the root legacy configuration remains for the unchanged React generator.
+Generated Angular apps retain ESLint 9 and its matching `@eslint/js` version,
+even when the bootstrap installs ESLint 10, to support their lint plugins.
+Angular app and Jest compilation use bundler resolution without isolated modules
+so OneCX's ambient const enums are inlined. Angular Stylelint accepts the
+`::ng-deep` selectors emitted by the search-page generator.
+
 E2E suites create isolated workspaces under
 `${WORKING_DIR:-<system temp directory>}/nx-plugin-out/run-*/test-project`.
 Each run gets a unique directory to avoid collisions between suites or concurrent
@@ -48,6 +68,8 @@ npm run build
 The template is downloaded from `onecx/onecx-ai-workflows` at its current `main`
 commit. To reproduce a previous snapshot, pass its commit SHA:
 `npm run prepare:templates -- <sha>`.
+To refresh only Angular's snapshot without changing React's files, run
+`npm run prepare:templates -- <sha-or-main> angular-generator`.
 For a private upstream repository, set `GH_TOKEN` to a token with contents-read
 access to that repository. Releases reuse `CI_PAT`, which must have contents-read
 access to the upstream repository. Trusted CI runs reuse the same token.
@@ -58,10 +80,11 @@ CI before merging. Missing access in a trusted run fails explicitly rather than
 packaging an outdated hook.
 
 Downloaded files live in Git-ignored `files-upstream` directories and are copied
-into both npm packages by an explicit step after compilation (Nx 19 excludes
-Git-ignored assets). Nx hashes their contents explicitly, including during
+into both npm packages by an explicit step after compilation. Nx hashes their contents explicitly, including during
 the release rebuild. The packaged `provenance.json` records the upstream commit,
 source path and SHA-256 checksum. Downloaded templates must not be committed.
+Builds and generators reject unversioned placeholders even when their checksum
+matches. Shared-hook tests require the real prepared Angular snapshot.
 
 New Angular, NgRx, standalone NgRx and React repositories install Husky quality
 guardrails by default. See the
@@ -92,8 +115,11 @@ with its MIT license and attribution. Agents can read the guidance without netwo
 access. The `AGENTS.md` compatibility rules take precedence over newer upstream
 recommendations, including the explicit `OnPush` setting required before Angular 22.
 
-To use the created generator locally, you can use [Verdaccio](https://verdaccio.org/) which provides a local registry for npm packages. +
-This is primarily useful for changes within the `create_workspace` subproject. If you have only made changes to the `angular-generator`, copying the build result to the target directory `node_modules` (see below) is simpler and recommended.
+To use the created generator locally, you can use [Verdaccio](https://verdaccio.org/) which provides a local registry for npm packages.
+For Angular dependency or bootstrap changes, publish `generator-utils`,
+`angular-generator`, and `create-workspace` together at the same local version
+and create a fresh workspace. Copying build output into an existing application's
+`node_modules` does not validate bootstrap dependency resolution.
 
 ### Setup a local Verdaccio Registry
 

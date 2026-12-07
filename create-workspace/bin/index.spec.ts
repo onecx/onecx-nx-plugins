@@ -30,6 +30,7 @@ describe('workspace prefix forwarding', () => {
           expect.objectContaining({
             name: 'orders',
             flavor,
+            formatter: 'prettier',
             interactive: false,
             'non-interactive': true,
             ...(expected !== undefined ? { appPrefix: expected } : {}),

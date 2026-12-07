@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { readJson, Tree } from '@nx/devkit';
+import { readJson, Tree, updateJson } from '@nx/devkit';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -21,7 +21,15 @@ describe('preset quality guardrails', () => {
   });
 
   it('installs compatible dependency and tsconfig setup for the Angular 22 stack', async () => {
-    const tree = createTreeWithEmptyWorkspace();
+    const tree = createTreeWithEmptyWorkspace({ formatter: 'prettier' });
+    updateJson(tree, 'package.json', (json) => {
+      json.devDependencies = {
+        ...(json.devDependencies ?? {}),
+        eslint: '^10.0.0',
+        '@eslint/js': '^10.0.0',
+      };
+      return json;
+    });
     await presetGenerator(tree, { name: 'example', flavor: 'ngrx' });
 
     // baseUrl is deprecated in the pinned typescript ~6.0 (hard-fails with TS5101);
@@ -34,6 +42,10 @@ describe('preset quality guardrails', () => {
     });
     expect(baseTsConfig.compilerOptions.ignoreDeprecations).toBeUndefined();
     expect(baseTsConfig.compilerOptions.moduleResolution).toBe('bundler');
+    expect(baseTsConfig.compilerOptions.isolatedModules).toBe(false);
+    expect(
+      readJson(tree, 'tsconfig.spec.json').compilerOptions.moduleResolution
+    ).toBe('bundler');
 
     // Runtime counterparts of the tsconfig paths (paths only guide TypeScript).
     expect(tree.read('rspack.config.js')!.toString()).toContain(
@@ -54,6 +66,8 @@ describe('preset quality guardrails', () => {
       nx: '24.1.1',
       '@rspack/cli': '1.6.8',
       '@babel/core': '^7.29.6',
+      eslint: '^9.28.0',
+      '@eslint/js': '^9.8.0',
       '@types/node': '^22.12.0',
       '@typescript-eslint/parser': '^8.33.1',
       '@typescript-eslint/eslint-plugin': '^8.33.1',
@@ -73,6 +87,9 @@ describe('preset quality guardrails', () => {
     expect(pkg.nx.includedScripts).toEqual([]);
     expect(tree.exists('.eslintrc.json')).toBe(false);
     expect(tree.exists('.eslintignore')).toBe(false);
+    expect(tree.exists('eslint.config.mjs')).toBe(false);
+    expect(tree.exists('src/app/nx-welcome.ts')).toBe(false);
+    expect(tree.exists('jest.config.cts')).toBe(false);
     expect(readJson(tree, 'nx.json').plugins).toEqual(
       expect.arrayContaining([
         { plugin: '@nx/jest/plugin', options: { targetName: 'test' } },
@@ -87,7 +104,7 @@ describe('preset quality guardrails', () => {
   it.each(['angular', 'ngrx', 'standalone-ngrx'])(
     'installs the packaged hook and style checks for %s',
     async (flavor) => {
-      const tree = createTreeWithEmptyWorkspace();
+      const tree = createTreeWithEmptyWorkspace({ formatter: 'prettier' });
       await presetGenerator(tree, { name: 'example', flavor });
 
       expect(tree.exists('.babelrc')).toBe(false);
@@ -169,7 +186,7 @@ describe('preset quality guardrails', () => {
       ])(
         'wires appPrefix=%s throughout the generated workspace',
         async (appPrefix, appName, remoteName, moduleName, bffName) => {
-          const tree = createTreeWithEmptyWorkspace();
+          const tree = createTreeWithEmptyWorkspace({ formatter: 'prettier' });
           await presetGenerator(tree, {
             name: 'orders',
             flavor,
@@ -260,7 +277,7 @@ describe('preset quality guardrails', () => {
         'Overview',
       ];
       try {
-        tree = createTreeWithEmptyWorkspace();
+        tree = createTreeWithEmptyWorkspace({ formatter: 'prettier' });
         await presetGenerator(tree, { name: 'example', flavor: 'ngrx' });
         await featureGenerator(tree, {
           name: 'books',

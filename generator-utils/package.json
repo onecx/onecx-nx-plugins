@@ -8,7 +8,7 @@
     "url": "git+https://github.com/onecx/onecx-nx-plugins.git"
   },
   "dependencies": {
-    "@nx/devkit": "^19.8.14",
+    "@nx/devkit": "24.1.1",
     "ejs": "^3.1.9",
     "tslib": "^2.3.0",
     "yaml": "^2.3.4"

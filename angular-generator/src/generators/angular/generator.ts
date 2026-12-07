@@ -10,7 +10,11 @@ import {
   updateJson,
   updateProjectConfiguration,
 } from '@nx/devkit';
-import { applicationGenerator, E2eTestRunner } from '@nx/angular/generators';
+import {
+  applicationGenerator,
+  E2eTestRunner,
+  UnitTestRunner,
+} from '@nx/angular/generators';
 import { execSync } from 'child_process';
 import * as ora from 'ora';
 
@@ -65,15 +69,22 @@ export async function angularGenerator(
     name: appNames.applicationName,
     directory: directory,
     style: 'scss',
+    formatter: 'prettier',
     tags: ``,
     routing: false,
-    projectNameAndRootFormat: 'as-provided',
+    linter: 'eslint',
+    unitTestRunner: UnitTestRunner.Jest,
+    zoneless: false,
     e2eTestRunner: E2eTestRunner.None,
   });
 
   tree.delete(`${directory}/src/app/nx-welcome.component.ts`);
+  tree.delete(`${directory}/src/app/nx-welcome.ts`);
   tree.delete(`${directory}/src/app/app.config.ts`);
   tree.delete(`${directory}/src/assets/.gitkeep`);
+  for (const file of ['app.ts', 'app.html', 'app.scss', 'app.spec.ts']) {
+    tree.delete(`${directory}/src/app/${file}`);
+  }
 
   generateFiles(
     tree,
@@ -91,6 +102,7 @@ export async function angularGenerator(
   );
   tree.delete('.eslintrc.json');
   tree.delete('.eslintignore');
+  tree.delete('eslint.config.mjs');
 
   if (!options.standalone) {
     tree.delete(`${directory}/src/app/app.module.ts`);
@@ -237,6 +249,13 @@ export async function angularGenerator(
     }
   );
 
+  // Nx's dependency helper preserves higher bootstrap versions, including ESLint 10.
+  updateJson(tree, 'package.json', (json) => {
+    json.devDependencies.eslint = '^9.28.0';
+    json.devDependencies['@eslint/js'] = '^9.8.0';
+    return json;
+  });
+
   adaptTsConfig(tree, options);
   adaptProjectConfiguration(tree, options);
   adaptJestConfig(tree);
@@ -321,25 +340,25 @@ function addScriptsToPackageJson(tree: Tree, options: AngularGeneratorSchema) {
 
 function adaptTsConfig(tree: Tree, options: AngularGeneratorSchema) {
   const { remoteModuleFileName } = applicationNames(options);
-  const filePath = 'tsconfig.app.json';
-  const find = ['"files": [', '"compilerOptions": {'];
-  const replaceWith = [
-    `"files": [
-    "src/app/${remoteModuleFileName}.remote.module.ts",
-    "src/polyfills.ts",
-  `,
-    `"compilerOptions": {
-    "useDefineForClassFields": false,
-  `,
-  ];
-
-  safeReplace(
-    'Adapt files and compilerOptions Typescript config',
-    filePath,
-    find,
-    replaceWith,
-    tree
-  );
+  updateJson(tree, 'tsconfig.spec.json', (json) => {
+    json.compilerOptions.moduleResolution = 'bundler';
+    return json;
+  });
+  updateJson(tree, 'tsconfig.app.json', (json) => {
+    json.files = Array.from(
+      new Set([
+        ...(json.files ?? []),
+        'src/main.ts',
+        `src/app/${remoteModuleFileName}.remote.module.ts`,
+        'src/polyfills.ts',
+      ])
+    );
+    json.compilerOptions = {
+      ...(json.compilerOptions ?? {}),
+      useDefineForClassFields: false,
+    };
+    return json;
+  });
 
   // The application template pins typescript@~6.0.x, where `baseUrl` is deprecated and
   // hard-fails with TS5101. `baseUrl` is only used to make `src/`-rooted imports
@@ -347,16 +366,11 @@ function adaptTsConfig(tree: Tree, options: AngularGeneratorSchema) {
   // targets become workspace-relative once `baseUrl` is gone) plus matching Rspack
   // resolve aliases in rspack.config.js.template. TS path mappings only guide
   // TypeScript; the bundler resolves the actual imports, hence both sides.
-  safeReplace(
-    'Set moduleResolution to bundler in base tsconfig',
-    'tsconfig.json',
-    ['"moduleResolution": "node"'],
-    ['"moduleResolution": "bundler"'],
-    tree
-  );
-
   updateJson(tree, 'tsconfig.json', (json) => {
     const compilerOptions = json.compilerOptions ?? {};
+    compilerOptions.moduleResolution = 'bundler';
+    // OneCX exposes ambient const enums that must be inlined in builds and tests.
+    compilerOptions.isolatedModules = false;
     delete compilerOptions.baseUrl;
     compilerOptions.paths = {
       ...(compilerOptions.paths ?? {}),
@@ -458,15 +472,18 @@ function adaptProjectConfiguration(
       ],
     },
   };
-  config.targets['extract-i18n'].executor = '@angular/build:extract-i18n';
-  config.targets['extract-i18n'].options = {
-    buildTarget: `${applicationName}:build-i18n`,
+  config.targets['extract-i18n'] = {
+    executor: '@angular/build:extract-i18n',
+    options: { buildTarget: `${applicationName}:build-i18n` },
   };
   updateProjectConfiguration(tree, applicationName, config);
 }
 
 function adaptJestConfig(tree: Tree) {
   const filePath = 'jest.config.ts';
+  if (tree.exists('jest.config.cts')) {
+    tree.rename('jest.config.cts', filePath);
+  }
   safeReplace(
     'Adapt transformIgnorePatterns in Jest Config',
     filePath,
