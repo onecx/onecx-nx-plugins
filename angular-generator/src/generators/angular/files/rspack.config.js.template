@@ -108,10 +108,6 @@ module.exports = async (env = {}) => {
           importMeta: false,
         },
       },
-      // Candidate A: OneCX-specific Rspack source patching. The onecx-patch.loader.js
-      // rule (test: /primeng/) rewrites primeng's runtime DOM access at bundle time so
-      // module-federation remotes interoperate.
-      rules: [getOneCXRspackPatchLoaderRule()],
     },
     // Runtime counterpart of the `src`/`src/*` tsconfig paths (the generated app's
     // imports are `src/`-rooted). TypeScript path mappings only guide type-checking;
@@ -130,5 +126,14 @@ module.exports = async (env = {}) => {
     optimization: { runtimeChunk: false, splitChunks: false },
   };
 
-  return webpackMerge.merge(baseConfig[0], customConfig);
+  const config = webpackMerge.merge(baseConfig[0], customConfig);
+
+  // OneCX-specific Rspack source patching. The onecx-patch.loader.js rule rewrites
+  // the runtime DOM access of @openng/optimus-ui(-utils) at bundle time so
+  // module-federation remotes interoperate with the shell's style-scoping hooks.
+  // NOTE: appended AFTER the merge because webpack-merge REPLACES arrays: a rule
+  // placed in customConfig.module.rules would be dropped here.
+  config.module.rules.push(getOneCXRspackPatchLoaderRule());
+
+  return config;
 };

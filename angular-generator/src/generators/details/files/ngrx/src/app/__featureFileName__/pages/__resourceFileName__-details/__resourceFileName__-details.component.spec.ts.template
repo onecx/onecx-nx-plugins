@@ -6,26 +6,20 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { LetDirective } from '@ngrx/component';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { By } from '@angular/platform-browser';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
-import { Store, StoreModule } from '@ngrx/store';
-import { TranslateTestingModule } from 'ngx-translate-testing'
+import { Store } from '@ngrx/store';
 import { OpenngIcons } from '@openng/optimus-ui/api';
 import { FloatLabelModule } from '@openng/optimus-ui/floatlabel'
 import { InputTextModule } from '@openng/optimus-ui/inputtext'
-import { ReactiveFormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { UserService } from '@onecx/angular-integration-interface';
 import { AngularAcceleratorModule, BreadcrumbService } from '@onecx/angular-accelerator';
-import { provideHttpClient } from '@angular/common/http';
-import { <%= featureClassName %>DetailsComponent } from './<%= resourceFileName %>-details.component';
-import { <%= featureClassName %>DetailsHarness } from './<%= resourceFileName %>-details.harness';
+import { <%= resourceClassName %>DetailsComponent } from './<%= resourceFileName %>-details.component';
+import { <%= resourceClassName %>DetailsHarness } from './<%= resourceFileName %>-details.harness';
+import { <%= resourceClassName %>DetailsViewModel } from './<%= resourceFileName %>-details.viewmodel';
 import { initialState } from './<%= resourceFileName %>-details.reducers';
-import { select<%= featureClassName %>DetailsViewModel } from './<%= resourceFileName %>-details.selectors';
-import { <%= featureClassName %>DetailsActions } from './<%= resourceFileName %>-details.actions';
+import { select<%= resourceClassName %>DetailsViewModel } from './<%= resourceFileName %>-details.selectors';
+import { <%= resourcePropertyName %>DetailsActions } from './<%= resourceFileName %>-details.actions';
 import { ofType } from '@ngrx/effects';
 import {
   provideUserServiceMock,
@@ -38,12 +32,6 @@ import {
   TranslationConnectionService,
   HAS_PERMISSION_CHECKER,
 } from '@onecx/angular-utils';
-import { initialState } from './<%= resourceFileName %>-details.reducers';
-import { <%= resourcePropertyName %>DetailsActions } from './<%= resourceFileName %>-details.actions';
-import { <%= resourceClassName %>DetailsComponent } from './<%= resourceFileName %>-details.component';
-import { <%= resourceClassName %>DetailsHarness } from './<%= resourceFileName %>-details.harness';
-import { <%= resourceClassName %>DetailsViewModel } from './<%= resourceFileName %>-details.viewmodel';
-import { select<%= resourceClassName %>DetailsViewModel } from './<%= resourceFileName %>-details.selectors';
 import { provideTranslateTestingService } from '@onecx/angular-accelerator/testing'
 
 describe('<%= resourceClassName %>DetailsComponent', () => {

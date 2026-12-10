@@ -16,6 +16,7 @@ import {
   UnitTestRunner,
 } from '@nx/angular/generators';
 import { execSync } from 'child_process';
+import { readFileSync } from 'fs';
 import * as ora from 'ora';
 
 import processParams, { GeneratorParameter } from '../shared/parameters.utils';
@@ -112,6 +113,24 @@ export async function angularGenerator(
     tree.delete(`${directory}/src/app/app.component.ts`);
   }
 
+  // The remote module template unconditionally imports { reducers, metaReducers }
+  // from './app.reducers' and wires StoreModule.forRoot. The ngrx and
+  // standalone-ngrx flavors provide these files through their own generateFiles
+  // (they delegate to this generator first, so those runs are skipped here);
+  // the plain angular flavor would otherwise ship a dangling import.
+  for (const file of ['app.reducers.ts', 'app.state.ts']) {
+    const target = joinPathFragments(directory, 'src/app', file);
+    if (!tree.exists(target)) {
+      tree.write(
+        target,
+        readFileSync(
+          joinPathFragments(__dirname, '../ngrx/files/src/app', `${file}.template`),
+          'utf8'
+        )
+      );
+    }
+  }
+
   const generatorProcessor = new GeneratorProcessor();
   generatorProcessor.addStep(new GeneralOpenAPIStep());
 
@@ -174,9 +193,8 @@ export async function angularGenerator(
       '@openng/optimus-ui-tailwindcss': '^2.0.2',
       'tailwindcss': '^4.1.0',
       '@tailwindcss/postcss': '^4.1.0',
-      // MergeGlobalCssPlugin (wired into rspack.config.js) resolves webpack-sources
-      // lazily at apply time; rspack does not expose it as a public subpath, so the
-      // generated app must install it explicitly.
+      // @onecx/build-utils' MergeGlobalCssPlugin resolves webpack-sources lazily
+      // (optional peer dep, not auto-installed), so the generated app installs it.
       'webpack-sources': '^3.2.3',
       '@protobi/exceljs': '^4.4.0-protobi.9',
       'chart.js': '^4.4.3',
@@ -321,10 +339,7 @@ function addScriptsToPackageJson(tree: Tree, options: AngularGeneratorSchema) {
       'apigen'
     ] = `openapi-generator-cli generate -i src/assets/api/openapi-bff.yaml -c apigen.yaml -o src/app/shared/generated -g typescript-angular --type-mappings AnyType=object`;
     pkgJson.scripts['start'] = 'nx serve --host 0.0.0.0';
-    pkgJson.scripts['build'] = `nx build && cp dist/${applicationName}/styles.*.css dist/${applicationName}/styles.css`;
-    pkgJson.scripts[
-      'postbuild'
-    ] = `mv "$(find dist/${applicationName} -maxdepth 1 -type f -name 'styles.*.css' | head -n 1)" dist/${applicationName}/styles.css`;
+    pkgJson.scripts['build'] = 'nx build';
     pkgJson.scripts['clean'] =
       'npm cache clean --force && npx clear-npx-cache && rm -rf *.log dist reports .nx .angular .eslintcache ./node_modules/.cache/prettier/.prettier-cache';
     pkgJson.scripts['format'] = 'prettier --write .';

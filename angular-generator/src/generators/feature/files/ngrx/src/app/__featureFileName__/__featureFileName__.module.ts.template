@@ -18,9 +18,6 @@ import {
   TranslateModule
 } from '@ngx-translate/core';
 
-import { addInitializeModuleGuard } from '@onecx/angular-integration-interface'
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-
 import { routes } from './<%= featureFileName %>.routes';
 import { <%= featurePropertyName %>Feature } from './<%= featureFileName %>.reducers';
 import { PermissionService, PortalPageComponent<% if (standalone) { %>, provideAlwaysGrantPermissionChecker<% } %> } from '@onecx/angular-utils';

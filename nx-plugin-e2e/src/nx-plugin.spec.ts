@@ -185,47 +185,77 @@ describe('nx-plugin', () => {
     expect(rspackConfig).toContain('importMeta: false');
 
     // Execute the generated patch-loader to prove it provides real protection (the
-    // "bug fixed" DoD): it must rewrite primeng's runtime DOM creation into a call to the
-    // `document.createElementFromPrimeNg` host hook, forwarding the ORIGINAL element
-    // arguments. It must not synthesize a context object (`{this, arguments}`) because primeng
-    // modules are strict-mode ESM, where a bare top-level `arguments` throws a ReferenceError
-    // and `this`/`arguments` inside a method capture the enclosing scope, not the
-    // `createElement` arguments. If the loader were a no-op the patched output would equal the
-    // raw source and these assertions would fail.
+    // "bug fixed" DoD): it must rewrite the runtime DOM creation of the patched
+    // packages into calls to the OneCX host hooks, forwarding the ORIGINAL element
+    // arguments together with a synthesized context object
+    // (`{"this": this, "arguments": Array.from(arguments)}`), matching the
+    // `ModifySourcePlugin` `ReplaceOperation('all', ...)` semantics of the shell's
+    // `source-patch.loader.js`. If the loader were a no-op the patched output would
+    // equal the raw source and these assertions would fail.
     const patchLoader = createRequire(
       join(projectDirectory, 'onecx-patch.loader.js')
     )(join(projectDirectory, 'onecx-patch.loader.js'));
     const patchRule = patchLoader.getOneCXRspackPatchLoaderRule();
     expect(
-      patchRule.test.test('/workspace/node_modules/primeng/fesm2022/index.mjs')
-    ).toBe(true);
-    expect(
       patchRule.test.test(
-        'C:\\workspace\\node_modules\\primeng\\fesm2022\\index.mjs'
+        '/workspace/node_modules/@openng/optimus-ui/fesm2022/base.mjs'
       )
     ).toBe(true);
     expect(
-      patchRule.test.test('/workspace/node_modules/app-code/primeng/main.js')
+      patchRule.test.test(
+        'C:\\workspace\\node_modules\\@openng\\optimus-ui-utils\\dist\\dom.mjs'
+      )
+    ).toBe(true);
+    expect(
+      patchRule.test.test(
+        '/workspace/node_modules/@angular/platform-browser/fesm2022/browser.mjs'
+      )
+    ).toBe(true);
+    expect(
+      patchRule.test.test('/workspace/node_modules/primeng/fesm2022/index.mjs')
     ).toBe(false);
     expect(
-      patchRule.test.test('/workspace/node_modules/not-primeng/main.js')
+      patchRule.test.test('/workspace/node_modules/app-code/openng/main.js')
     ).toBe(false);
-    const primengSource =
-      'const el = document.createElement("div"); Theme.setLoadedStyleName("x");';
-    const patched = patchLoader(primengSource);
-    expect(patched).toContain('document.createElementFromPrimeNg("div")');
+    const optimusSource =
+      'const el = document.createElement("div"); Theme.setLoadedStyleName("x"); Base.setLoadedStyleName("y");';
+    const patched = patchLoader.call(
+      {
+        resourcePath:
+          '/workspace/node_modules/@openng/optimus-ui/fesm2022/base.mjs',
+      },
+      optimusSource
+    );
+    expect(patched).toContain(
+      'document.createOnecxElement({"this": this, "arguments": Array.from(arguments)},"div")'
+    );
     expect(patched).toContain('(function(_){})');
     expect(patched).not.toContain('document.createElement("div")');
     expect(patched).not.toContain('Theme.setLoadedStyleName');
-    expect(patched).not.toContain('Array.from(arguments)');
-    // The rewritten modules call `document.createElementFromPrimeNg`, which must exist in a
-    // freshly generated app or serving it crashes (the host is not present when the app runs
-    // standalone). The generated polyfills ship a default that delegates back to the native
-    // `document.createElement`, so the hook resolves and a shell host can still override it.
+    expect(patched).not.toContain('Base.setLoadedStyleName');
+    // The platform-browser patch only fires inside @angular/platform-browser.
+    const sharedStylesHostSource = "this.doc.createElement('style')";
+    const patchedSharedStylesHost = patchLoader.call(
+      {
+        resourcePath:
+          '/workspace/node_modules/@angular/platform-browser/fesm2022/browser.mjs',
+      },
+      sharedStylesHostSource
+    );
+    expect(patchedSharedStylesHost).toBe(
+      "this.doc.createElementFromSharedStylesHost({'this': this, 'arguments': Array.from(arguments)},'style')"
+    );
+    // The rewritten modules call the host hooks, which must exist in a freshly
+    // generated app or serving it crashes (the host is not present when the app
+    // runs standalone). The generated polyfills ship defaults that delegate back
+    // to the native `document.createElement`, so the hooks resolve and a shell
+    // host can still override them.
     const polyfills = readFileSync(
       join(projectDirectory, 'src', 'polyfills.ts'),
       'utf-8'
     );
+    expect(polyfills).toContain('createOnecxElement');
+    expect(polyfills).toContain('createElementFromSharedStylesHost');
     expect(polyfills).toContain('createElementFromPrimeNg');
   });
 

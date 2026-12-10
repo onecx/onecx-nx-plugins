@@ -148,6 +148,11 @@ describe('preset quality guardrails', () => {
       expect(remoteModule).toContain(
         "createAppEntrypoint(AppEntrypointComponent, 'example-ui-component'"
       );
+      // The remote module wires StoreModule.forRoot unconditionally, so every
+      // flavor must ship the reducer map it imports (the angular flavor used to
+      // dangle on './app.reducers').
+      expect(tree.exists('src/app/app.reducers.ts')).toBe(true);
+      expect(tree.exists('src/app/app.state.ts')).toBe(true);
       if (flavor === 'standalone-ngrx') {
         expect(tree.read('src/app/app.component.ts')!.toString()).not.toContain(
           'standalone: false'
@@ -211,8 +216,11 @@ describe('preset quality guardrails', () => {
           expect(
             project.targets.serve.configurations.production.args
           ).toEqual(['--node-env=production']);
-          expect(pkg.scripts.build).toContain(`dist/${appName}/styles`);
-          expect(pkg.scripts.postbuild).toContain(`dist/${appName}`);
+          // The npm build script must stay a plain pass-through (no cp/mv
+          // post-processing): post-build renames would desync the hashed CSS
+          // assets index.html references from their links.
+          expect(pkg.scripts.build).toBe('nx build');
+          expect(pkg.scripts.postbuild).toBeUndefined();
           expect(content('jest.config.ts.org')).toContain(
             `displayName: '${appName}'`
           );

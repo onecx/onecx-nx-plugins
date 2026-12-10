@@ -283,12 +283,16 @@ describe('nx-plugin', () => {
         )
       )
     ).toBe(true);
-    // The patch-loader rewrites primeng's `document.createElement` to the
-    // `document.createElementFromPrimeNg` hook; the generated app must ship a default for that
-    // hook (in its polyfills) or a standalone app crashes when served without a shell host.
+    // The patch-loader rewrites third-party `document.createElement` calls to the
+    // OneCX host hooks (`createOnecxElement` / `createElementFromSharedStylesHost`);
+    // the generated app must ship defaults for those hooks (in its polyfills) or a
+    // standalone app crashes when served without a shell host.
     expect(
       readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
-    ).toContain('createElementFromPrimeNg');
+    ).toContain('createOnecxElement');
+    expect(
+      readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
+    ).toContain('createElementFromSharedStylesHost');
     // The extract-i18n target builds through the shadow @angular/build application target
     // rather than the Rspack build, then writes a translation bundle at the app root.
     execSync(`nx run extract-i18n --skip-nx-cache`, tcOption);
