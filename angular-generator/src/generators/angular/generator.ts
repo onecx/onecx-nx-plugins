@@ -137,7 +137,7 @@ export async function angularGenerator(
   generatorProcessor.run(tree, options, spinner);
 
   addBaseToPackageJson(tree, options);
-  addScriptsToPackageJson(tree, options);
+  addScriptsToPackageJson(tree);
   addExtensionsToPackageJson(tree);
   configureQualityChecks(tree, 'angular');
   configurePreCommit(
@@ -331,8 +331,7 @@ function addExtensionsToPackageJson(tree: Tree) {
   });
 }
 
-function addScriptsToPackageJson(tree: Tree, options: AngularGeneratorSchema) {
-  const { applicationName } = applicationNames(options);
+function addScriptsToPackageJson(tree: Tree) {
   updateJson(tree, 'package.json', (pkgJson) => {
     pkgJson.scripts = pkgJson.scripts ?? {};
     pkgJson.scripts[

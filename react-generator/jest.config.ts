@@ -1,4 +1,3 @@
-/* eslint-disable */
 module.exports = {
   displayName: 'react-generator',
   preset: '../jest.preset.js',

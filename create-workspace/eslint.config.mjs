@@ -23,7 +23,11 @@ const eslintConfig = [
     rules: {
       '@nx/dependency-checks': [
         'error',
-        { ignoredFiles: ['{projectRoot}/eslint.config.{js,cjs,mjs}'] },
+        {
+          ignoredFiles: ['{projectRoot}/eslint.config.{js,cjs,mjs}'],
+          // Nx's version check does not understand npm alias specifiers.
+          ignoredDependencies: ['create-nx-workspace-react'],
+        },
       ],
     },
     languageOptions: {

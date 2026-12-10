@@ -32,20 +32,27 @@ for exact syntax, direct-generator usage and derived deployment identifiers.
 
 ## Local Development
 
-The workspace creator, Angular generator, shared devkit utilities, and repository
+The Angular workspace creator, Angular generator, and repository
 Angular tooling use Nx 24.1.1. Keep their Nx versions aligned: fresh workspace creation
 installs the published generator before applying its application dependencies.
 Upgrading only the generated application's Nx packages leaves an incompatible
 bootstrap dependency tree.
+React creation uses a separate `create-nx-workspace` 19.8.14 npm alias, preserving
+its pre-migration bootstrap and Nx 19 generator dependencies. Its generated
+application dependencies remain on Nx 22.7.4. Shared generator utilities consume
+the caller's compatible devkit through a peer dependency rather than installing
+Nx 24 into React workspaces. Repository lint and Jest inference still use Nx 24;
+this does not migrate the generated React application tooling.
 
-Angular repository tests and lint use Nx inference plugins. Test targets enable
-Node's VM modules for Nx's dynamic imports; run them through `nx test`.
+Angular and React generator repository tests and lint use Nx inference plugins.
+Test targets enable Node's VM modules for Nx's dynamic imports; run them through
+`nx test`.
 Nx 24 no longer exports `@nx/jest:jest` or `@nx/eslint:lint`. The plugins in
 `nx.json` infer their CLI targets from Jest and flat ESLint configurations,
 so a missing executor entry in `project.json` does not remove the target.
 Use `nx show project <project> --json` to inspect its effective targets.
 Flat `eslint.config.mjs` files replace the migrated `.eslintrc.json` files;
-the root legacy configuration remains for the unchanged React generator.
+the root legacy configuration remains for the release tooling.
 Generated Angular apps retain ESLint 9 and its matching `@eslint/js` version,
 even when the bootstrap installs ESLint 10, to support their lint plugins.
 Angular app and Jest compilation use bundler resolution without isolated modules

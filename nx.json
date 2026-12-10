@@ -53,6 +53,7 @@
         "angular-generator/**/*",
         "create-workspace/**/*",
         "generator-utils/**/*",
+        "react-generator/**/*",
         "tools/release/**/*"
       ]
     },
@@ -73,6 +74,7 @@
         "angular-generator/**/*",
         "create-workspace/**/*",
         "generator-utils/**/*",
+        "react-generator/**/*",
         "nx-plugin-e2e/**/*"
       ]
     }
