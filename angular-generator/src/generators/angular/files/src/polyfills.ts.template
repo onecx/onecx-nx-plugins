@@ -65,13 +65,16 @@ import 'zone.js' // Included with Angular CLI.
  *     backward compatibility; the shell marks it `@deprecated` in favor of
  *     `createOnecxElement`, but still defines it, so the default must stay too
  *
- * Each hook receives the original `createElement` arguments, so a host embedding
- * this remote overrides the global with its own style-scoping interceptor (see
+ * The patch loader prepends a context object as the first argument, so each
+ * hook is called as `(context, tagName, options)` — not with the original
+ * `createElement` arguments. A host embedding this remote overrides the global
+ * with its own style-scoping interceptor (see
  * `onecx-shell-ui` `dynamic-content.utils.ts` /
  * `shared-styles-host-overwrites.utils.ts` / `primeng-overwrites.utils.ts`). When
  * the app is served standalone there is no host to provide that global, so each
- * default delegates straight to the native `document.createElement`
- * (preserving the original arguments), keeping the app working without a shell.
+ * default drops the leading context argument and delegates the remaining
+ * arguments to the native `document.createElement`, keeping the app working
+ * without a shell.
  */
 if (typeof document !== 'undefined') {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,7 +83,8 @@ if (typeof document !== 'undefined') {
   const nativeCreateElement = (document.createElement as any).bind(document);
   const defineHook = (name: string): void => {
     if (typeof doc[name] !== 'function') {
-      doc[name] = (...args: unknown[]): Element => nativeCreateElement(...args);
+      doc[name] = (...args: unknown[]): Element =>
+        nativeCreateElement(args[0], ...args.slice(1));
     }
   };
   defineHook('createOnecxElement');

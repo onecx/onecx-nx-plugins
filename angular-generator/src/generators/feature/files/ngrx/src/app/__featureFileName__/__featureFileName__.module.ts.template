@@ -12,11 +12,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { LetDirective } from '@ngrx/component';
 import { StoreModule } from '@ngrx/store';
 import { EffectsModule } from '@ngrx/effects';
-import {
-  MissingTranslationHandler,
-  TranslateLoader,
-  TranslateModule
-} from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 
 import { routes } from './<%= featureFileName %>.routes';
 import { <%= featurePropertyName %>Feature } from './<%= featureFileName %>.reducers';

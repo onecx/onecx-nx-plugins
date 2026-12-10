@@ -67,7 +67,7 @@
       </ocx-interactive-data-view>
     </ocx-content>
     @if ((vm.results.length) > 0 && vm.chartVisible && diagramColumn()) {
-    <ocx-content class="w-full">
+    <ocx-content class="w-full lg:w-1/4">
       <div
         class="flex flex-col md:flex-row lg:flex-col justify-center"
       >
