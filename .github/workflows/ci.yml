@@ -14,7 +14,6 @@ on:
     - cron: "0 1 * * *"
 jobs:
   main:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +69,7 @@ jobs:
   # The only job that downloads the upstream hook. Lint, test and build above run
   # against a synthesised template fixture and must not depend on this download.
   snapshot-template:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
