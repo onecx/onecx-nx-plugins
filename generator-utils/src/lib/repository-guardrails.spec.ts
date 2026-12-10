@@ -1,7 +1,9 @@
 import { readJson, Tree, updateJson } from '@nx/devkit';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { execFileSync, spawnSync } from 'child_process';
+import { createHash } from 'crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,10 +17,53 @@ import {
   configureQualityChecks,
 } from './repository-guardrails';
 
-const templates = resolve(
+// The Angular generator resolves `files-upstream` from its own source directory, so
+// the generator specs need something there. This is the packaged location the
+// snapshot-template CI job fills with the real hook.
+const upstreamTemplates = resolve(
   __dirname,
   '../../../angular-generator/src/generators/pre-commit-validation/files-upstream'
 );
+
+// The React generator resolves the same directory inside its own source tree.
+const reactUpstreamTemplates = resolve(
+  __dirname,
+  '../../../react-generator/src/generators/pre-commit-validation/files-upstream'
+);
+
+// A template directory with the shape `configurePreCommit` expects: the hook plus
+// a provenance file whose checksum and upstream commit match.
+function writeTemplate(directory: string, template: string, commit: string) {
+  writeFileSync(join(directory, 'pre-commit'), template, { mode: 0o755 });
+  writeFileSync(
+    join(directory, 'provenance.json'),
+    `${JSON.stringify({
+      repository: 'onecx/onecx-ai-workflows',
+      commit,
+      path: 'templates/pre-commit/npm/.husky/pre-commit',
+      sha256: createHash('sha256').update(template).digest('hex'),
+    })}\n`
+  );
+}
+
+// Synthesised stand-in for the downloaded upstream snapshot, used by the tests that
+// only care about the wiring. They, and the generator specs, must not depend on
+// `npm run prepare:templates`; the real hook is exercised by the dedicated
+// snapshot-template CI job, which is the only place the download runs.
+const hook = '#!/bin/sh\n# OneCX pre-commit entrypoint fixture\n';
+const templates = mkdtempSync(join(tmpdir(), 'onecx-templates-'));
+writeTemplate(templates, hook, 'f'.repeat(40));
+
+// Both generator packages resolve the snapshot relative to their own source tree,
+// with no injection point, so stage the fixture there unless a real snapshot is
+// present. The files are Git-ignored and the snapshot-template CI job overwrites
+// them with the downloaded hook.
+for (const directory of [upstreamTemplates, reactUpstreamTemplates]) {
+  if (!existsSync(join(directory, 'pre-commit'))) {
+    mkdirSync(directory, { recursive: true });
+    writeTemplate(directory, hook, 'f'.repeat(40));
+  }
+}
 
 function writeTree(directory: string, tree: Tree) {
   for (const change of tree.listChanges()) {
@@ -72,6 +117,9 @@ describe('repository guardrails', () => {
       expect(tree.read('scripts/pre-commit-qa')).toEqual(
         readFileSync(join(templates, 'pre-commit'))
       );
+      expect(tree.read('scripts/pre-commit-qa.provenance.json', 'utf8')).toBe(
+        readFileSync(join(templates, 'provenance.json'), 'utf8')
+      );
       expect(
         tree.listChanges().find((change) => change.path === '.husky/pre-commit')
           ?.options?.mode
@@ -108,6 +156,22 @@ describe('repository guardrails', () => {
     expect(() => configurePreCommit(tree, directory)).toThrow(
       'checksum does not match'
     );
+  });
+
+  it('rejects an unversioned placeholder even when its checksum matches', () => {
+    const hook = '#!/bin/sh\nexit 0\n';
+    writeFileSync(join(directory, 'pre-commit'), hook);
+    writeFileSync(
+      join(directory, 'provenance.json'),
+      JSON.stringify({
+        commit: 'local-synthesized',
+        sha256: createHash('sha256').update(hook).digest('hex'),
+      })
+    );
+    expect(() => configurePreCommit(tree, directory)).toThrow(
+      'must identify a valid upstream commit'
+    );
+    expect(tree.exists('scripts/pre-commit-qa')).toBe(false);
   });
 
   it('retains existing Stylelint configuration', () => {
@@ -235,4 +299,46 @@ describe('repository guardrails', () => {
       });
     }
   );
+
+  // Only the snapshot-template CI job downloads the upstream hook. When it has
+  // run, the real snapshot is installed and gated as a real commit hook would be.
+  const describeRealSnapshot = existsSync(join(upstreamTemplates, 'pre-commit'))
+    ? describe
+    : describe.skip;
+
+  describeRealSnapshot('installs the downloaded upstream snapshot', () => {
+    it('gates a real commit on the packaged hook and its provenance', () => {
+      configurePreCommit(tree, upstreamTemplates);
+      writeTree(directory, tree);
+      expect(tree.read('scripts/pre-commit-qa')).toEqual(
+        readFileSync(join(upstreamTemplates, 'pre-commit'))
+      );
+      const { commit } = readJson(tree, 'package.json');
+      const provenance = JSON.parse(
+        readFileSync(join(upstreamTemplates, 'provenance.json'), 'utf8')
+      );
+      expect(commit).toMatch(/^[a-f0-9]{40}$/);
+      expect(provenance.commit).toBe(commit);
+      execFileSync('git', ['init', '--quiet'], { cwd: directory });
+      execFileSync('git', ['add', '.'], { cwd: directory });
+      writeFileSync(join(directory, 'package.json'), '{}');
+      const result = spawnSync(
+        'git',
+        [
+          '-c',
+          'core.hooksPath=.husky',
+          '-c',
+          'user.name=Guardrail Test',
+          '-c',
+          'user.email=guardrail-test@example.invalid',
+          'commit',
+          '-m',
+          'test: exercise the packaged hook',
+        ],
+        { cwd: directory, encoding: 'utf8' }
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.stdout + result.stderr).toContain('commit aborted');
+    }, 60000);
+  });
 });
