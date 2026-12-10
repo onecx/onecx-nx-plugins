@@ -1,8 +1,22 @@
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
+import { ProjectConfiguration } from '@nx/devkit';
 import { mkdirSync, mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { assertGeneratedGuardrails } from './guardrails.utils';
+
+export function readResolvedTestProject(
+  directory: string,
+  name: string
+): ProjectConfiguration {
+  return JSON.parse(
+    execFileSync('npx', ['nx', 'show', 'project', name, '--json'], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: process.env,
+    })
+  );
+}
 
 /**
  * Creates an isolated test workspace and returns its directory.

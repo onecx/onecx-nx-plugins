@@ -1,5 +1,5 @@
 /* eslint-disable */
-export default {
+module.exports = {
   displayName: 'nx-plugin-e2e',
   preset: '../jest.preset.js',
   transform: {
@@ -8,5 +8,5 @@ export default {
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: '../coverage/nx-plugin-e2e',
   globalSetup: '../tools/scripts/start-local-registry.ts',
-  globalTeardown: '../tools/scripts/stop-local-registry.ts'
+  globalTeardown: '../tools/scripts/stop-local-registry.ts',
 };

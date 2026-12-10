@@ -20,11 +20,17 @@ if (!existsSync(new URL('pre-commit', directory))) {
 }
 const hook = readFileSync(new URL('pre-commit', directory));
 const provenance = readFileSync(new URL('provenance.json', directory));
-if (
-  createHash('sha256').update(hook).digest('hex') !==
-  JSON.parse(provenance.toString('utf8')).sha256
-) {
+const metadata = JSON.parse(provenance.toString('utf8'));
+if (createHash('sha256').update(hook).digest('hex') !== metadata.sha256) {
   throw new Error('Upstream pre-commit template checksum does not match.');
+}
+if (
+  typeof metadata.commit !== 'string' ||
+  !/^[a-f0-9]{40}$/.test(metadata.commit)
+) {
+  throw new Error(
+    'Invalid upstream pre-commit template provenance. Run npm run prepare:templates first.'
+  );
 }
 if (command === 'hash') {
   console.log(

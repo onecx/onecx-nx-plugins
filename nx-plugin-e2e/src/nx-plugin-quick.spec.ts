@@ -1,7 +1,7 @@
 import { execSync, ExecSyncOptionsWithBufferEncoding } from 'child_process';
 import { join } from 'path';
 import { existsSync, readFileSync, rmSync } from 'fs';
-import { createTestProject } from './test-project.utils';
+import { createTestProject, readResolvedTestProject } from './test-project.utils';
 
 const NON_INTERACTIVE_KEY = 'non-interactive';
 const projectName = 'test-project';
@@ -22,8 +22,15 @@ describe('nx-plugin', () => {
     const project = JSON.parse(
       readFileSync(join(projectDirectory, 'project.json'), 'utf-8')
     );
-    expect(project.targets.build.executor).toBe('@nx/rspack:rspack');
-    expect(project.targets.serve.executor).toBe('@nx/rspack:dev-server');
+    const resolved = readResolvedTestProject(projectDirectory, project.name);
+    expect(resolved.targets.build.executor).toBe('nx:run-commands');
+    expect(resolved.targets.build.options.command).toBe('rspack build');
+    expect(resolved.targets.serve.executor).toBe('nx:run-commands');
+    expect(resolved.targets.serve.options.command).toBe('rspack serve');
+    expect(resolved.targets.test.executor).toBe('nx:run-commands');
+    expect(resolved.targets.test.options.command).toBe('jest');
+    expect(resolved.targets.lint.executor).toBe('nx:run-commands');
+    expect(resolved.targets.lint.options.command).toBe('eslint ./src');
     expect(existsSync(join(projectDirectory, 'webpack.config.js'))).toBe(false);
     const installedGenerator = JSON.parse(
       readFileSync(
@@ -271,19 +278,23 @@ describe('nx-plugin', () => {
       existsSync(
         join(
           projectDirectory,
-          project.targets.build.options.outputPath,
+          project.targets.build.outputs[0].replace('{workspaceRoot}/', ''),
           'remoteEntry.js'
         )
       )
     ).toBe(true);
-    // The patch-loader rewrites primeng's `document.createElement` to the
-    // `document.createElementFromPrimeNg` hook; the generated app must ship a default for that
-    // hook (in its polyfills) or a standalone app crashes when served without a shell host.
+    // The patch-loader rewrites third-party `document.createElement` calls to the
+    // OneCX host hooks (`createOnecxElement` / `createElementFromSharedStylesHost`);
+    // the generated app must ship defaults for those hooks (in its polyfills) or a
+    // standalone app crashes when served without a shell host.
     expect(
       readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
-    ).toContain('createElementFromPrimeNg');
-    // The devkit extract-i18n target builds through the shadow browser target rather than
-    // the Rspack build, then writes a translation bundle at the app root.
+    ).toContain('createOnecxElement');
+    expect(
+      readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
+    ).toContain('createElementFromSharedStylesHost');
+    // The extract-i18n target builds through the shadow @angular/build application target
+    // rather than the Rspack build, then writes a translation bundle at the app root.
     execSync(`nx run extract-i18n --skip-nx-cache`, tcOption);
     const xlfFile = join(projectDirectory, 'messages.xlf');
     expect(existsSync(xlfFile)).toBe(true);

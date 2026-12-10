@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { createWorkspace } from 'create-nx-workspace';
+import { createWorkspace as createReactWorkspace } from 'create-nx-workspace-react';
 import { readFileSync, existsSync } from 'fs';
 import { execFileSync } from 'child_process';
 
@@ -53,16 +54,21 @@ export async function main(args = process.argv.slice(2)) {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const presetVersion = require('../package.json').version;
 
-  const { directory } = await createWorkspace(`${plugin}@${presetVersion}`, {
+  const workspaceOptions = {
     flavor,
     name,
     ...(appPrefix !== undefined ? { appPrefix } : {}),
     nxCloud: 'skip',
     packageManager: 'npm',
+    formatter: 'prettier',
     interactive: false,
     'non-interactive': true,
     verbose: true,
-  });
+  } as const;
+  const preset = `${plugin}@${presetVersion}`;
+  const { directory } = await (flavor === 'react'
+    ? createReactWorkspace(preset, workspaceOptions)
+    : createWorkspace(preset, workspaceOptions));
 
   // Nx initializes Git after installing dependencies, when Husky's prepare first ran.
   execFileSync('npm', ['run', 'prepare'], { cwd: directory, stdio: 'inherit' });
