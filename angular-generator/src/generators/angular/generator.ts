@@ -443,6 +443,23 @@ function adaptProjectConfiguration(
     ];
     delete json.targetDefaults?.['@nx/jest:jest'];
     delete json.targetDefaults?.['@nx/eslint:lint'];
+    // The generated tests are CommonJS (jest-preset-angular/setup-env/zone), but an
+    // inherited NODE_OPTIONS with --experimental-vm-modules (e.g. exported by a CI
+    // pipeline or an outer Nx workspace that runs ESM-jest projects) makes jest-resolve
+    // treat @angular/core's .mjs entry as ESM and refuse require(), failing every
+    // suite with "Must use import to load ES Module". Clearing NODE_OPTIONS for the
+    // test target makes the run immune to that inherited flag.
+    json.targetDefaults = json.targetDefaults ?? {};
+    json.targetDefaults.test = {
+      ...(json.targetDefaults.test ?? {}),
+      options: {
+        ...(json.targetDefaults.test?.options ?? {}),
+        env: {
+          ...(json.targetDefaults.test?.options?.env ?? {}),
+          NODE_OPTIONS: '',
+        },
+      },
+    };
     return json;
   });
 
