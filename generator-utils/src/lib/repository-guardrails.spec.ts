@@ -1,6 +1,7 @@
 import { readJson, Tree, updateJson } from '@nx/devkit';
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { execFileSync, spawnSync } from 'child_process';
+import { createHash } from 'crypto';
 import {
   existsSync,
   mkdirSync,
