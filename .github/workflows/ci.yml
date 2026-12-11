@@ -64,11 +64,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-output
-          path: ${{ github.workspace }}/test-output
+          path: |
+            ${{github.workspace}}/test-output
 
+  # The only job that downloads the upstream hook. Lint, test and build above run
+  # against a synthesised template fixture and must not depend on this download.
   snapshot-template:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    needs: main
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,8 +87,13 @@ jobs:
         working-directory: repo
 
       - name: Snapshot upstream pre-commit template
-        continue-on-error: true
         run: npm run prepare:templates
         working-directory: repo
         env:
           GH_TOKEN: ${{ secrets.CI_PAT }}
+
+      # Exercises the real downloaded snapshot, including the guardrail tests that
+      # are skipped when it is absent.
+      - name: Test
+        run: npx nx run-many -t test --configuration=ci --projects=generator-utils,angular-generator,react-generator --skip-nx-cache
+        working-directory: repo
