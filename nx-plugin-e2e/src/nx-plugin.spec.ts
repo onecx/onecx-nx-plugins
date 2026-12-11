@@ -12,9 +12,23 @@ const resourceName = 'TestResource';
 
 describe('nx-plugin', () => {
   let projectDirectory: string;
+
+  // The generated app's jest suite is CommonJS (jest-preset-angular's zone setup), so
+  // it must not run with an inherited NODE_OPTIONS=--experimental-vm-modules: that
+  // flag makes jest-resolve treat @angular/core's .mjs entry as ESM and refuse
+  // require(), failing every suite with "Must use import to load ES Module". The
+  // generated project neutralizes the flag via a targetDefault, but the e2e runner
+  // drops it here as well so the generated app's scripts are exercised the way a
+  // clean CI environment would run them.
+  function projectEnv(): NodeJS.ProcessEnv {
+    const env = { ...process.env };
+    delete env.NODE_OPTIONS;
+    return env;
+  }
+
   const option: ExecSyncOptionsWithBufferEncoding = {
     stdio: 'inherit',
-    env: process.env,
+    env: projectEnv(),
   };
 
   beforeAll(() => {
@@ -81,7 +95,7 @@ describe('nx-plugin', () => {
     execSync(`nx run build --skip-nx-cache`, {
       cwd: projectDirectory,
       stdio: 'inherit',
-      env: process.env,
+      env: projectEnv(),
     });
     const project = JSON.parse(
       readFileSync(join(projectDirectory, 'project.json'), 'utf-8')
@@ -103,7 +117,7 @@ describe('nx-plugin', () => {
     execSync(`nx run test --skip-nx-cache`, {
       cwd: projectDirectory,
       stdio: 'inherit',
-      env: process.env,
+      env: projectEnv(),
     });
   });
 

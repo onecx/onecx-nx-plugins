@@ -443,6 +443,23 @@ function adaptProjectConfiguration(
     ];
     delete json.targetDefaults?.['@nx/jest:jest'];
     delete json.targetDefaults?.['@nx/eslint:lint'];
+    // The generated tests are CommonJS (jest-preset-angular/setup-env/zone), but an
+    // inherited NODE_OPTIONS with --experimental-vm-modules (e.g. exported by a CI
+    // pipeline or an outer Nx workspace that runs ESM-jest projects) makes jest-resolve
+    // treat @angular/core's .mjs entry as ESM and refuse require(), failing every
+    // suite with "Must use import to load ES Module". Clearing NODE_OPTIONS for the
+    // test target makes the run immune to that inherited flag.
+    json.targetDefaults = json.targetDefaults ?? {};
+    json.targetDefaults.test = {
+      ...(json.targetDefaults.test ?? {}),
+      options: {
+        ...(json.targetDefaults.test?.options ?? {}),
+        env: {
+          ...(json.targetDefaults.test?.options?.env ?? {}),
+          NODE_OPTIONS: '',
+        },
+      },
+    };
     return json;
   });
 
@@ -508,6 +525,18 @@ function adaptJestConfig(tree: Tree) {
     // imports (tsconfig paths only guide TypeScript, jest resolves the modules).
     '^src/(.*)$$': '<rootDir>/src/$$1',
   },`,
+    tree
+  );
+  // Cap Jest workers: on many-core machines the default (one worker per CPU)
+  // spawns dozens of node processes that can exhaust memory and get the test
+  // run OOM-killed, especially in constrained CI or e2e environments.
+  safeReplace(
+    'Cap Jest workers in Jest Config',
+    filePath,
+    /preset: '.\/jest.preset.js',/,
+    `preset: './jest.preset.js',
+  // Limit worker count to keep memory usage predictable on high-core machines.
+  maxWorkers: 4,`,
     tree
   );
 }
