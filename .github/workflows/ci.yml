@@ -32,12 +32,6 @@ jobs:
         run: npm ci
         working-directory: repo
 
-      - name: Snapshot upstream pre-commit template
-        run: npm run prepare:templates
-        working-directory: repo
-        env:
-          GH_TOKEN: ${{ secrets.CI_PAT }}
-
       - name: Lint
         run: npx nx run-many -t lint
         working-directory: repo
@@ -72,3 +66,34 @@ jobs:
           name: test-output
           path: |
             ${{github.workspace}}/test-output
+
+  # The only job that downloads the upstream hook. Lint, test and build above run
+  # against a synthesised template fixture and must not depend on this download.
+  snapshot-template:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          path: repo
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install deps
+        run: npm ci
+        working-directory: repo
+
+      - name: Snapshot upstream pre-commit template
+        run: npm run prepare:templates
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ secrets.CI_PAT }}
+
+      # Exercises the real downloaded snapshot, including the guardrail tests that
+      # are skipped when it is absent.
+      - name: Test
+        run: npx nx run-many -t test --configuration=ci --projects=generator-utils,angular-generator,react-generator --skip-nx-cache
+        working-directory: repo
