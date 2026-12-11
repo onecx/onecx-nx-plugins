@@ -32,7 +32,7 @@ describe('preset quality guardrails', () => {
     });
     await presetGenerator(tree, { name: 'example', flavor: 'ngrx' });
 
-    // baseUrl is deprecated (TS5101);
+    // baseUrl is deprecated in the pinned typescript ~6.0 (hard-fails with TS5101);
     // the src/-rooted imports are resolved via `paths` instead.
     const baseTsConfig = readJson(tree, 'tsconfig.json');
     expect(baseTsConfig.compilerOptions.baseUrl).toBeUndefined();
@@ -97,9 +97,8 @@ describe('preset quality guardrails', () => {
       ])
     );
     expect(tree.read('src/styles.scss')!.toString()).not.toContain('node_modules/');
-    // Stays below 17: 17.0.x drops the ts-jest esbuild routing term and breaks every suite
-    // on Angular's ESM-only `fesm2022/core.mjs`. 16.x caps @angular/core at < 22.
-    expect(pkg.devDependencies['jest-preset-angular']).toBe('~16.2.0');
+    // 16.x caps @angular/core at < 22, which conflicts with the pinned Angular 22.
+    expect(pkg.devDependencies['jest-preset-angular']).toBe('^17.0.3');
   }, 60000);
 
   it.each(['angular', 'ngrx', 'standalone-ngrx'])(

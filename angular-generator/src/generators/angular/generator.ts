@@ -146,8 +146,7 @@ export async function angularGenerator(
   );
 
   const oneCXLibVersion = '^9.2.0';
-  // Must stay below 22 while `jest-preset-angular` is on 16.x (see the peer range note there).
-  const angularVersion = '^21.2.9';
+  const angularVersion = '^22.2.3';
   const nxVersion = '24.1.1';
 
   addDependenciesToPackageJson(
@@ -252,18 +251,15 @@ export async function angularGenerator(
       'eslint-plugin-prettier': '^5.2.1',
       jest: '^30.0.0',
       'jest-environment-jsdom': '^30.0.0',
-      // Stays below 17: 17.0.x dropped the ts-jest `configSet.processWithEsbuild(filePath)`
-      // term from the esbuild routing check in `ng-jest-transformer`, so `.mjs` files stopped
-      // being transpiled and every suite fails with "Must use import to load ES Module" on
-      // `@angular/core/fesm2022/core.mjs`. 16.2.0 is the last line that still honours it.
-      // 16.x caps @angular/core at < 22, so the Angular pin above must stay 21.x too.
-      'jest-preset-angular': '~16.2.0',
+      // 16.x caps @angular/core at < 22, which conflicts with the pinned Angular 22;
+      // 17.x is the first line supporting Angular 22 (peers ">= 20 < 23").
+      'jest-preset-angular': '^17.0.3',
       'jest-sonar': '^0.2.16',
       'jest-sonar-reporter': '^2.0.0',
       nx: nxVersion,
       prettier: '^3.5.3',
       'sonar-scanner': '^3.1.0',
-      typescript: '^5.9.0',
+      typescript: '~6.0.2',
       'typescript-eslint': '^8.33.1',
       '@typescript-eslint/eslint-plugin': '^8.33.1',
       '@typescript-eslint/parser': '^8.33.1',
@@ -303,9 +299,6 @@ export async function angularGenerator(
     log(cmd);
     execSync(cmd, { cwd: tree.root, stdio: 'inherit' });
     cmd = 'mv -f jest.config.ts.org jest.config.ts';
-    log(cmd);
-    execSync(cmd, { cwd: tree.root, stdio: 'inherit' });
-    cmd = 'rm -f jest.config.cts';
     log(cmd);
     execSync(cmd, { cwd: tree.root, stdio: 'inherit' });
     cmd = 'npm run apigen ';
@@ -381,11 +374,11 @@ function adaptTsConfig(tree: Tree, options: AngularGeneratorSchema) {
     return json;
   });
 
-  // The application template pins typescript@^5.9.x, where a `baseUrl` that is not the
-  // workspace root is deprecated (hard-fails with TS5101). `baseUrl` is only used to make
-  // `src/`-rooted imports resolvable, so drop it and express the same resolution through
-  // `paths` (whose targets become workspace-relative once `baseUrl` is gone) plus matching
-  // Rspack resolve aliases in rspack.config.js.template. TS path mappings only guide
+  // The application template pins typescript@~6.0.x, where `baseUrl` is deprecated and
+  // hard-fails with TS5101. `baseUrl` is only used to make `src/`-rooted imports
+  // resolvable, so drop it and express the same resolution through `paths` (whose
+  // targets become workspace-relative once `baseUrl` is gone) plus matching Rspack
+  // resolve aliases in rspack.config.js.template. TS path mappings only guide
   // TypeScript; the bundler resolves the actual imports, hence both sides.
   updateJson(tree, 'tsconfig.json', (json) => {
     const compilerOptions = json.compilerOptions ?? {};
