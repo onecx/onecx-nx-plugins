@@ -1,3 +1,13 @@
+## [9.1.0](https://github.com/onecx/onecx-nx-plugins/compare/v9.0.0...v9.1.0) (2026-12-15)
+
+### Features
+
+* angular 22 generator ([#440](https://github.com/onecx/onecx-nx-plugins/issues/440)) ([7063a05](https://github.com/onecx/onecx-nx-plugins/commit/7063a05ddd985318568cd60e6dd0af472adffa46)), closes [#430](https://github.com/onecx/onecx-nx-plugins/issues/430)
+
+### Bug Fixes
+
+* v9 ci-workflow ([#441](https://github.com/onecx/onecx-nx-plugins/issues/441)) ([2ead1c7](https://github.com/onecx/onecx-nx-plugins/commit/2ead1c7a8aceff9ef958cde0224d909c17656c30)), closes [#435](https://github.com/onecx/onecx-nx-plugins/issues/435) [#437](https://github.com/onecx/onecx-nx-plugins/issues/437)
+
 ## [9.0.0](https://github.com/onecx/onecx-nx-plugins/compare/v8.9999.0...v9.0.0) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES
