@@ -1,8 +1,7 @@
 import { execSync, ExecSyncOptionsWithBufferEncoding } from 'child_process';
-import { join, dirname } from 'path';
-import { existsSync, mkdirSync, rmSync } from 'fs';
-import * as os from 'os';
-import { assertGeneratedGuardrails } from './guardrails.utils';
+import { join } from 'path';
+import { existsSync, readFileSync, rmSync } from 'fs';
+import { createTestProject, readResolvedTestProject } from './test-project.utils';
 
 const NON_INTERACTIVE_KEY = 'non-interactive';
 const projectName = 'test-project';
@@ -12,51 +11,51 @@ const resourceName = 'TestResource';
 
 describe('nx-plugin', () => {
   let projectDirectory: string;
+  // The generated app's jest suite is CommonJS (jest-preset-angular's zone setup), so
+  // it must not run with an inherited NODE_OPTIONS=--experimental-vm-modules: that
+  // flag makes jest-resolve treat @angular/core's .mjs entry as ESM and refuse
+  // require(), failing every suite with "Must use import to load ES Module". The
+  // generated project neutralizes the flag via a targetDefault, but the e2e runner
+  // drops it here as well so the generated app's scripts are exercised the way a
+  // clean CI environment would run them.
+  function projectEnv(): NodeJS.ProcessEnv {
+    const env = { ...process.env };
+    delete env.NODE_OPTIONS;
+    return env;
+  }
+
   const option: ExecSyncOptionsWithBufferEncoding = {
     stdio: 'inherit',
-    env: process.env,
+    env: projectEnv(),
   };
 
   beforeAll(() => {
-    projectDirectory = createTestProject('ngrx');
+    projectDirectory = createTestProject('ngrx', projectName);
 
-    // Upgrade Nx to version 22.7.1 to match the plugin's @nx/* package versions
-    console.log('Upgrading Nx to version 22.7.1...');
-    execSync(`npx nx migrate 22.7.1`, {
-      cwd: projectDirectory,
-      stdio: 'inherit',
-      env: { ...process.env, NX_NO_CLOUD: 'true', CI: 'true' },
-    });
-
-    // Run migrations if migrations.json was created
-    if (existsSync(`${projectDirectory}/migrations.json`)) {
-      console.log('Installing dependencies for migration...');
-      execSync(`npm install`, {
-        cwd: projectDirectory,
-        stdio: 'inherit',
-        env: process.env,
-      });
-      console.log('Running migrations...');
-      execSync(`npx nx migrate --run-migrations`, {
-        cwd: projectDirectory,
-        stdio: 'inherit',
-        env: process.env,
-      });
-      console.log('Cleaning up migration artifacts...');
-      execSync(`rm migrations.json`, {
-        cwd: projectDirectory,
-        stdio: 'inherit',
-        env: process.env,
-      });
-    }
-
-    // The plugin has been built and published to a local registry in the jest globalSetup
-    // Install the plugin built with the latest source code into the test repo
-    execSync(`npm install @onecx/angular-generator@e2e`, {
-      cwd: projectDirectory,
-      stdio: 'inherit',
-      env: process.env,
-    });
+    const project = JSON.parse(
+      readFileSync(join(projectDirectory, 'project.json'), 'utf-8')
+    );
+    const resolved = readResolvedTestProject(projectDirectory, project.name);
+    expect(resolved.targets.build.executor).toBe('nx:run-commands');
+    expect(resolved.targets.build.options.command).toBe('rspack build');
+    expect(resolved.targets.serve.executor).toBe('nx:run-commands');
+    expect(resolved.targets.serve.options.command).toBe('rspack serve');
+    expect(resolved.targets.test.executor).toBe('nx:run-commands');
+    expect(resolved.targets.test.options.command).toBe('jest');
+    expect(resolved.targets.lint.executor).toBe('nx:run-commands');
+    expect(resolved.targets.lint.options.command).toBe('eslint ./src');
+    expect(existsSync(join(projectDirectory, 'webpack.config.js'))).toBe(false);
+    const installedGenerator = JSON.parse(
+      readFileSync(
+        join(
+          projectDirectory,
+          'node_modules/@onecx/angular-generator/package.json'
+        ),
+        'utf-8'
+      )
+    );
+    expect(installedGenerator.name).toBe('@onecx/angular-generator');
+    expect(installedGenerator.version).toBe('0.0.0-e2e');
   });
 
   afterAll(() => {
@@ -284,40 +283,39 @@ describe('nx-plugin', () => {
     console.log('### ==> final build + test ###############################');
 
     execSync(`nx run build --skip-nx-cache`, tcOption);
+    // The Rspack production build must emit the Module Federation remote entry.
+    const project = JSON.parse(
+      readFileSync(join(projectDirectory, 'project.json'), 'utf-8')
+    );
+    expect(
+      existsSync(
+        join(
+          projectDirectory,
+          project.targets.build.outputs[0].replace('{workspaceRoot}/', ''),
+          'remoteEntry.js'
+        )
+      )
+    ).toBe(true);
+    // The patch-loader rewrites third-party `document.createElement` calls to the
+    // OneCX host hooks (`createOnecxElement` / `createElementFromSharedStylesHost`);
+    // the generated app must ship defaults for those hooks (in its polyfills) or a
+    // standalone app crashes when served without a shell host.
+    expect(
+      readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
+    ).toContain('createOnecxElement');
+    expect(
+      readFileSync(join(projectDirectory, 'src', 'polyfills.ts'), 'utf-8')
+    ).toContain('createElementFromSharedStylesHost');
+    // The extract-i18n target builds through the shadow @angular/build application target
+    // rather than the Rspack build, then writes a translation bundle at the app root.
+    execSync(`nx run extract-i18n --skip-nx-cache`, tcOption);
+    const xlfFile = join(projectDirectory, 'messages.xlf');
+    expect(existsSync(xlfFile)).toBe(true);
+    expect(readFileSync(xlfFile, 'utf-8').length).toBeGreaterThan(0);
+
     execSync(`nx run test --skip-nx-cache`, tcOption);
   });
 });
-
-/**
- * Creates a test project with @onecx/create-workspace and installs the plugin
- * @returns The directory where the test project was created
- */
-function createTestProject(flavor) {
-  const workingDir = process.env.WORKING_DIR ?? os.tmpdir();
-  const projectDirectory = join(workingDir, 'nx-plugin-out', projectName);
-
-  // Ensure projectDirectory is empty
-  rmSync(projectDirectory, {
-    recursive: true,
-    force: true,
-  });
-  mkdirSync(dirname(projectDirectory), {
-    recursive: true,
-  });
-
-  execSync(
-    `npx --yes @onecx/create-workspace@e2e ${flavor} ${projectName} --nxCloud skip --no-interactive --verbose`,
-    {
-      cwd: dirname(projectDirectory),
-      stdio: 'inherit',
-      env: process.env,
-    }
-  );
-  console.log(`Created test project in "${projectDirectory}"`);
-  assertGeneratedGuardrails(projectDirectory);
-
-  return projectDirectory;
-}
 
 /**
  * Creates a string of CLI parameters from the given array of key-value pairs, adding a non-interactive parameter to ensure the generators run without blocking for user input.
