@@ -1,0 +1,42 @@
+import { localStorageSyncReducer, metaReducers } from 'src/app/app.reducers';
+
+const viewSettings = {
+  chartVisible: true,
+  resultComponentState: { activeColumnGroupKey: 'group' },
+  searchHeaderComponentState: { activeViewMode: 'advanced' },
+  diagramComponentState: { label: 'diagram' },
+};
+
+function storeSearch() {
+  const state = { <%= featurePropertyName %>: { search: { ...viewSettings, results: ['not stored'] } } };
+  localStorageSyncReducer(() => state as never)(undefined, { type: 'state changed' });
+}
+
+describe('<%= resourceClassName %>Search stored state', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('given view settings, when the state changes, then the browser keeps them without the results', () => {
+    storeSearch();
+
+    const stored = Object.entries(localStorage).find(([name]) => /^\w+\.<%= featurePropertyName %>$/.test(name));
+
+    expect(JSON.parse(stored?.[1] ?? '{}')).toEqual({ search: viewSettings });
+  });
+
+  it('given stored view settings, when the application starts again, then they are restored', () => {
+    storeSearch();
+    const reducer = localStorageSyncReducer((state) => state as never);
+
+    const loaded = { <%= featurePropertyName %>: { search: {} } };
+
+    const restored = reducer(loaded as never, { type: '@ngrx/store/update-reducers' });
+
+    expect(restored).toEqual({ <%= featurePropertyName %>: { search: viewSettings } });
+  });
+
+  it('given the application, when its store is set up, then it keeps the view settings', () => {
+    const storing = localStorageSyncReducer;
+
+    expect(metaReducers).toContain(storing);
+  });
+});
