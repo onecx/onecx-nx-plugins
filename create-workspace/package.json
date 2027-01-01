@@ -1,6 +1,6 @@
 {
   "name": "@onecx/create-workspace",
-  "version": "9.1.0",
+  "version": "9.2.0",
   "license": "Apache-2.0",
   "contributors": [],
   "repository": {
@@ -8,7 +8,7 @@
     "url": "git+https://github.com/onecx/onecx-nx-plugins.git"
   },
   "dependencies": {
-    "@onecx/generator-utils": "^9.1.0",
+    "@onecx/generator-utils": "^9.2.0",
     "create-nx-workspace": "24.2.1",
     "tslib": "^2.3.0"
   },

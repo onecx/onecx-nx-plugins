@@ -1,3 +1,9 @@
+## [9.2.0](https://github.com/onecx/onecx-nx-plugins/compare/v9.1.0...v9.2.0) (2027-01-01)
+
+### Features
+
+* port main changes to v9 ([#467](https://github.com/onecx/onecx-nx-plugins/issues/467)) ([9249217](https://github.com/onecx/onecx-nx-plugins/commit/92492170b06a9d0584bb608441b9f136831b073d))
+
 ## [9.1.0](https://github.com/onecx/onecx-nx-plugins/compare/v9.0.0...v9.1.0) (2026-12-15)
 
 ### Features
